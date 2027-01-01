@@ -1,36 +1,74 @@
 --- a/crawl-ref/source/shopping.cc
 +++ b/crawl-ref/source/shopping.cc
-@@ -1002,6 +1002,10 @@
+@@ -1002,6 +1002,11 @@
      void update_help();
      void resort();
      void purchase_selected();
 +    void sell_item();
++    void restock_shop();
++    int restock_cost() const;
 +
-+    // Result of the last sale, shown in the menu footer.
-+    string sell_msg;
++    // Result of the last sale or restock, shown in the menu footer.
+     string sell_msg;
  
      bool cycle_mode(bool) override;
- 
-@@ -1231,6 +1235,11 @@
+@@ -1231,6 +1236,11 @@
      m = pad_more_with(m, hyphenated_hotkey_letters(item_count(), 'A')
                                    + " put item on shopping list");
  
 +    if (can_purchase)
-+        m += "\n[<w>=</w>] sell an item";
++        m += make_stringf("\n[<w>=</w>] sell an item  [<w>r</w>] restock (%d gold)",
++                          restock_cost());
 +    if (!sell_msg.empty())
 +        top_line = "<lightgreen>" + sell_msg + "</lightgreen>\n" + top_line;
 +
  
      const string col = colour_to_str(channel_to_colour(MSGCH_PROMPT));
      if (outside_items)
-@@ -1382,6 +1391,45 @@
+@@ -1382,6 +1392,79 @@
  }
  
  // Doesn't handle redrawing itself.
-+// Mod: the shop pays a quarter of an item's value (whole stack).
++// Mod: the shop pays half of an item's value (whole stack).
 +static int _sell_price(const item_def& item)
 +{
 +    return max(1, static_cast<int>(item_value(item, item.is_identified()) / 2));
++}
++
++int ShopMenu::restock_cost() const
++{
++    const int count = shop.props.exists("restock_count")
++                          ? shop.props["restock_count"].get_int()
++                          : 0;
++    return 1 + count * 5;
++}
++
++void ShopMenu::restock_shop()
++{
++    const int cost = restock_cost();
++    if (you.gold < cost)
++    {
++        sell_msg = make_stringf("You need %d gold to restock this shop.", cost);
++        return;
++    }
++
++    more = formatted_string::parse_string(make_stringf(
++        "<yellow>Restock this shop for %d gold? (y/N)</yellow>\n", cost));
++    update_more();
++    if (!yesno(nullptr, true, 'n', false, false, true))
++        return;
++
++    you.del_gold(cost);
++    const int count = shop.props.exists("restock_count")
++                          ? shop.props["restock_count"].get_int()
++                          : 0;
++    shop.props["restock_count"] = count + 1;
++
++    // Clear current shop items and re-stock from the shop's own parameters.
++    shop.items.clear();
++    stock_shop(shop);
++    sell_msg = make_stringf("Restocked for %d gold (next: %d gold).",
++                            cost, restock_cost());
 +}
 +
 +void ShopMenu::sell_item()
@@ -69,7 +107,7 @@
  void ShopMenu::resort()
  {
      switch (order)
-@@ -1496,6 +1544,15 @@
+@@ -1496,6 +1579,24 @@
  {
      switch (keyin)
      {
@@ -78,6 +116,15 @@
 +        {
 +            sell_msg.clear();
 +            sell_item();
++            update_help();
++            update_menu(true);
++        }
++        return true;
++    case 'r':
++        if (can_purchase)
++        {
++            sell_msg.clear();
++            restock_shop();
 +            update_help();
 +            update_menu(true);
 +        }
