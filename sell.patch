@@ -21,8 +21,7 @@
 +                          restock_cost());
 +    if (!sell_msg.empty())
 +        top_line = "<lightgreen>" + sell_msg + "</lightgreen>\n" + top_line;
-+
- 
++ 
      const string col = colour_to_str(channel_to_colour(MSGCH_PROMPT));
      if (outside_items)
 @@ -1382,6 +1392,79 @@
