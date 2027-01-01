@@ -1,0 +1,87 @@
+--- a/crawl-ref/source/shopping.cc
++++ b/crawl-ref/source/shopping.cc
+@@ -1002,6 +1002,10 @@
+     void update_help();
+     void resort();
+     void purchase_selected();
++    void sell_item();
++
++    // Result of the last sale, shown in the menu footer.
++    string sell_msg;
+ 
+     bool cycle_mode(bool) override;
+ 
+@@ -1231,6 +1235,11 @@
+     m = pad_more_with(m, hyphenated_hotkey_letters(item_count(), 'A')
+                                   + " put item on shopping list");
+ 
++    if (can_purchase)
++        m += "\n[<w>=</w>] sell an item";
++    if (!sell_msg.empty())
++        top_line = "<lightgreen>" + sell_msg + "</lightgreen>\n" + top_line;
++
+ 
+     const string col = colour_to_str(channel_to_colour(MSGCH_PROMPT));
+     if (outside_items)
+@@ -1382,6 +1391,45 @@
+ }
+ 
+ // Doesn't handle redrawing itself.
++// Mod: the shop pays a quarter of an item's value (whole stack).
++static int _sell_price(const item_def& item)
++{
++    return max(1, static_cast<int>(item_value(item, item.is_identified()) / 4));
++}
++
++void ShopMenu::sell_item()
++{
++    const int slot = prompt_invent_item("Sell which item?", menu_type::invlist,
++                                        OSEL_ANY);
++    if (slot < 0)
++        return;
++
++    item_def& item = you.inv[slot];
++    if (item_is_equipped(item) || item_is_melded(item))
++    {
++        sell_msg = "Take that off or unwield it before selling it.";
++        return;
++    }
++    if (item.base_type == OBJ_ORBS || item.base_type == OBJ_RUNES
++        || item.base_type == OBJ_GEMS)
++    {
++        sell_msg = "I can't buy that.";
++        return;
++    }
++
++    const int price = _sell_price(item);
++    const string name = item.name(DESC_A);
++    more = formatted_string::parse_string(make_stringf(
++        "<yellow>Sell %s for %d gold? (y/N)</yellow>\n", name.c_str(), price));
++    update_more();
++    if (!yesno(nullptr, true, 'n', false, false, true))
++        return;
++
++    dec_inv_item_quantity(slot, item.quantity);
++    you.add_gold(price);
++    sell_msg = make_stringf("You sold %s for %d gold.", name.c_str(), price);
++}
++
+ void ShopMenu::resort()
+ {
+     switch (order)
+@@ -1496,6 +1544,15 @@
+ {
+     switch (keyin)
+     {
++    case '=':
++        if (can_purchase)
++        {
++            sell_msg.clear();
++            sell_item();
++            update_help();
++            update_menu(true);
++        }
++        return true;
+     case '$':
+     {
+         // XX maybe add highlighted item if no selection?
