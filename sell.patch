@@ -30,7 +30,7 @@
 +// Mod: the shop pays a quarter of an item's value (whole stack).
 +static int _sell_price(const item_def& item)
 +{
-+    return max(1, static_cast<int>(item_value(item, item.is_identified()) / 4));
++    return max(1, static_cast<int>(item_value(item, item.is_identified()) / 2));
 +}
 +
 +void ShopMenu::sell_item()
