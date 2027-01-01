@@ -31,7 +31,7 @@ jobs:
       - name: Apply sell mod
         run: |
           cd src
-          git apply --ignore-whitespace ../sell.patch
+          python ../mod.py
 
       - name: Build
         run: |
